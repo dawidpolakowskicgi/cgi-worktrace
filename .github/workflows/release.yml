@@ -80,6 +80,17 @@ jobs:
         shell: bash
         run: npm test
 
+      - name: Build Apple Silicon image
+        if: runner.os == 'macOS'
+        run: npm run package:mac
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: mac-image
+          path: dist/*/*.dmg
+          if-no-files-found: error
+
       - name: Smoke test installer
         shell: bash
         run: |
@@ -167,6 +178,12 @@ jobs:
           ./scripts/prepare-release.sh "${{ steps.version.outputs.value }}" dist
 
       - name: Upload workflow artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: mac-image
+          path: dist
+
+      - name: Archive release assets
         uses: actions/upload-artifact@v4
         with:
           name: release-assets-${{ steps.version.outputs.value }}
