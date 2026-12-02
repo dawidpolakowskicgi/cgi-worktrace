@@ -10,6 +10,13 @@
   ];
   // Each row uses English as its key and follows the language order above (without English).
   const rows = {
+    'Focus mode': ['Tryb skupienia','Fokusmodus','Modo de concentración','Mode concentration','Modo de foco'],
+    'Full interface': ['Pełny widok','Vollansicht','Vista completa','Vue complète','Vista completa'],
+    'Leave calendar': ['Kalendarz urlopów','Urlaubskalender','Calendario de vacaciones','Calendrier des congés','Calendário de férias'],
+    'Approved': ['Zatwierdzony','Genehmigt','Aprobado','Approuvé','Aprovado'],
+    'Pending approval': ['Czeka na akceptację','Ausstehend','Pendiente','En attente','Pendente'],
+    'Clear preview': ['Wyczyść podgląd','Vorschau löschen','Borrar vista previa','Effacer l’aperçu','Limpar pré-visualização'],
+    'Export JSON from My Time and select it here to refresh your leave preview.': ['Wyeksportuj JSON z My Time i wybierz go tutaj, aby odświeżyć urlopy w widoku Dzisiaj.','JSON aus My Time exportieren und hier auswählen.','Exporta el JSON de My Time y selecciónalo aquí.','Exportez le JSON de My Time et sélectionnez-le ici.','Exporta o JSON de My Time e seleciona-o aqui.'],
     'Your work, clearly recorded.': ['Twoja praca, przejrzyście zapisana.', 'Deine Arbeit, klar dokumentiert.', 'Tu trabajo, claramente registrado.', 'Votre travail, clairement consigné.', 'O teu trabalho, claramente registado.'],
     'Workspace': ['Przestrzeń robocza', 'Arbeitsbereich', 'Espacio de trabajo', 'Espace de travail', 'Área de trabalho'],
     'Today': ['Dzisiaj', 'Heute', 'Hoy', "Aujourd’hui", 'Hoje'],

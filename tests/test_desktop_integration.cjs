@@ -728,7 +728,7 @@ app.whenReady().then(async () => {
   await new Promise(resolve => setTimeout(resolve, 100));
   await fs.promises.writeFile(path.join(__dirname, '../src/Screenshot-language-polish.png'), (await win.webContents.capturePage()).toPNG());
   await click('[data-view="edit"]');
-  assert.equal(await js("document.querySelector('#editView h3').textContent"), 'Język');
+  assert.equal(await js("document.querySelector('#languageSelect').closest('section').querySelector('h3').textContent"), 'Język');
   const germanLoad = new Promise(resolve => win.webContents.once('did-finish-load', resolve));
   await change('#languageSelect', 'de').catch(() => {});
   await germanLoad; await wait("document.body.dataset.ready === 'true'");
@@ -743,6 +743,17 @@ app.whenReady().then(async () => {
   assert.equal(await js("document.querySelector('.cgi-signature img').naturalWidth > 0"), true);
   console.log('PASS six languages, flag and Settings switch, localized widget and CGI mark');
 
+  await js(`(async () => {
+    const entry = {type:"vacation",status:"pending",start:"2026-12-10",end:"2026-12-11",days:1.5,note:"private"};
+    const file = new File([JSON.stringify({schemaVersion:1,entries:[entry,{...entry,status:"voided"}]})],"leave.json");
+    await document.querySelector("#leaveImport").onchange({target:{files:[file]}});
+  })()`);
+  assert.equal(await count(".leave-preview li"), 1);
+  assert(!(await js("localStorage.getItem('tavri-leave-preview')")).includes("private"));
+  await click("#simpleToggle");
+  assert.equal(await js("getComputedStyle(document.querySelector('.sidebar')).display"), "none");
+  await click("#simpleToggle");
+  assert.equal(await js("window.tavriRenderer.getCurrentView()"), "today");
   clearTimeout(timeout);
   // Test profile is disposable; destroy windows before removing its files.
   for (const window of BrowserWindow.getAllWindows()) window.destroy();

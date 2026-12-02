@@ -15,6 +15,7 @@
     <button id="timerTopbarButton" class="timer-topbar" type="button" hidden aria-label="Return to the activity timer"><span class="timer-status-dot" aria-hidden="true"></span><span id="timerTopbarLabel">00:00:00</span></button>
     <button id="showWidgetButton" class="widget-topbar-button" type="button" title="Switch to the always-on-top focus widget">▣ Widget</button>
     <details class="language-menu" id="languageMenu"><summary id="languageFlag" aria-label="Change interface language" title="Change interface language">🇬🇧</summary><div id="languageChoices" class="language-choices" role="group" aria-label="Interface language"></div></details>
+    <button type="button" class="widget-topbar-button" id="simpleToggle" aria-pressed="false">Focus mode</button>
     <div class="window-controls" aria-label="Window controls">
       <button data-window-action="minimize" aria-label="Minimize" title="Minimize">−</button><button data-window-action="maximize" aria-label="Maximize or restore" title="Maximize or restore">□</button><button data-window-action="close" aria-label="Hide to tray" title="Hide to tray">×</button>
     </div>
@@ -91,6 +92,7 @@
         <div class="section-heading"><h3>Recent team changes</h3><button id="undoTeamChangeButton" class="text-button" type="button" hidden>Undo last change</button></div><div id="teamHistory" class="team-history"></div>
       </section>
       <section class="view" id="editView" aria-labelledby="viewTitle">
+        <section class="settings-card"><h3>Leave calendar</h3><p>Export JSON from My Time and select it here to refresh your leave preview.</p><label class="field">My Time JSON<input id="leaveImport" type="file" accept=".json,application/json"></label><button type="button" id="leaveClear">Clear preview</button><p id="leaveFeedback" role="status"></p></section>
         <section class="settings-card"><h3>Language</h3><div class="setting-row"><label for="languageSelect">Interface language<small>Also available from the flag in the top right corner.</small></label><select id="languageSelect"></select></div></section>
         <section class="settings-card"><h3>Workspace mode</h3><div class="setting-row"><label for="workspaceModeSelect">Mode<small>Choose a personal journal or a local Admin / PO team workspace.</small></label><select id="workspaceModeSelect"><option value="personal">Personal</option><option value="team">Admin / PO · Team</option></select></div><p class="field-help">This changes the local view. It does not grant access to anyone else's files or create online accounts.</p></section>
         <section class="settings-card appearance-card"><h3>The look of your workspace</h3><div class="setting-row"><label for="themeSelect">Appearance<small>Everyday, high contrast and themed worlds.</small></label><select id="themeSelect"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div><div class="theme-browse"><label for="themeFamilyFilter">Browse category<select id="themeFamilyFilter"><option value="all">All categories</option></select></label><label for="themeSearch">Find a look<input id="themeSearch" type="search" placeholder="Search appearances…" autocomplete="off"></label><span id="themeMatchCount" role="status" aria-live="polite"></span></div><div id="themeGallery" class="theme-gallery" role="group" aria-label="Choose an appearance"></div><p id="themeNoResults" class="field-help" hidden>No appearances match this search.</p><p id="themeDescription" class="field-help" aria-live="polite"></p><div class="setting-row"><div><span>Accent color</span><small>For System, Light and Dark.</small></div><div class="accent-choices" role="group" aria-label="Accent color"><button type="button" class="accent-choice" data-accent-choice="red" aria-pressed="true"><span class="accent-swatch" aria-hidden="true"></span>Red</button><button type="button" class="accent-choice" data-accent-choice="gold" aria-pressed="false"><span class="accent-swatch" aria-hidden="true"></span>Dark yellow</button><button type="button" class="accent-choice" data-accent-choice="white" aria-pressed="false"><span class="accent-swatch" aria-hidden="true"></span>White</button></div></div><div class="setting-row"><label for="densitySelect">Timeline density<small>Choose how much space each activity uses.</small></label><select id="densitySelect"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div></section>
@@ -135,6 +137,7 @@
   <script src="./theme-symbols.cjs"></script>
   <script src="./appearance-themes.cjs"></script>
   <script src="./i18n.cjs"></script>
+  <script src="./leave-preview.cjs"></script>
   <script src="./renderer.cjs"></script>
 </body>
 </html>
