@@ -177,11 +177,19 @@ jobs:
           mkdir -p dist
           ./scripts/prepare-release.sh "${{ steps.version.outputs.value }}" dist
 
-      - name: Upload workflow artifacts
+      - name: Download macOS image
         uses: actions/download-artifact@v4
         with:
           name: mac-image
-          path: dist
+          path: mac-image
+
+      - name: Stage macOS image alongside source archives
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          images=(mac-image/**/*.dmg)
+          [[ ${#images[@]} -eq 1 ]]
+          cp "${images[0]}" dist/
 
       - name: Archive release assets
         uses: actions/upload-artifact@v4
