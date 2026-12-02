@@ -9,7 +9,7 @@ set -euo pipefail
 # Each week is stored as: YYYY-MM-DD.log (the Monday of that ISO week)
 # Entry format: YYYY-MM-DD <message>
 
-readonly TAVRI_VERSION="0.5.0"
+readonly TAVRI_VERSION="0.6.0"
 has_week_logs() {
   local file
   for file in "$1"/????-??-??.log "$1"/????-W??.log; do
@@ -284,8 +284,8 @@ append_tavri_entry() {
 
   ensure_tavri_dirs
   (
-    local attempts=0
-    while ! mkdir "$TAVRI_LOGDIR/.tavri-write-lock" 2>/dev/null; do
+    local attempts=0 lock_dir="$TAVRI_LOGDIR/.tavri-write-lock" lock_token="$$-${RANDOM}-$(date +%s)"
+    while ! mkdir "$lock_dir" 2>/dev/null; do
       attempts=$((attempts + 1))
       if (( attempts >= 100 )); then
         printf 'Log folder is busy. Retry shortly; see README for lock recovery.\n' >&2
@@ -293,7 +293,16 @@ append_tavri_entry() {
       fi
       sleep 0.05
     done
-    trap 'rmdir "$TAVRI_LOGDIR/.tavri-write-lock"' EXIT
+    printf '%s' "$lock_token" > "$lock_dir/owner"
+    release_tavri_lock() {
+      local release_dir="${lock_dir}.release-${lock_token}"
+      [[ -f "$lock_dir/owner" ]] || return 0
+      [[ "$(cat "$lock_dir/owner" 2>/dev/null)" == "$lock_token" ]] || return 0
+      mv "$lock_dir" "$release_dir" 2>/dev/null || return 0
+      rm -f "$release_dir/owner"
+      rmdir "$release_dir"
+    }
+    trap release_tavri_lock EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     if [[ -e "$TAVRI_LOGDIR/.tavri-transaction.json" ]]; then

@@ -843,6 +843,7 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     if (state) $("weekLabel").textContent = selectedRange ? `${selectedRange.start} – ${selectedRange.end}` : t("Week of") + " " + dateLabel(state.week.weekStart);
   }
   function showView(next) {
+    if (doc.body.dataset.simple === "true") next = "today";
     if (!viewTitles[next] || (next === "team" && workspaceMode !== "team")) return;
     if (next !== "week" && doc.fullscreenElement === $("timelinePanel")) void doc.exitFullscreen().catch(() => {});
     view = next;
@@ -1112,6 +1113,17 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     $("themeNoResults").hidden = visible !== 0;
   }
   async function start() {
+    const toggleSimple = enabled => {
+      doc.body.dataset.simple = String(enabled);
+      $("simpleToggle").setAttribute("aria-pressed", String(enabled));
+      $("simpleToggle").textContent = enabled ? "Full interface" : "Focus mode";
+      storage.set("tavri-simple", String(enabled));
+    };
+    toggleSimple(storage.get("tavri-simple") === "true");
+    $("simpleToggle").onclick = () => {
+      toggleSimple(doc.body.dataset.simple !== "true");
+      showView("today");
+    };
     setupTemplates();
     $("themeSelect").replaceChildren(); $("themeGallery").replaceChildren();
     const themeFamilies = [
@@ -1326,7 +1338,7 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     } catch { /* Ignore invalid local draft. */ }
     persistDraft();
     doc.body.dataset.ready = "true";
-    if (storage.get("tavri-hide-welcome") !== "true") openHelp("welcome");
+    if (doc.body.dataset.simple !== "true" && storage.get("tavri-hide-welcome") !== "true") openHelp("welcome");
     win.setInterval(() => { if (!doc.hidden) void checkForExternalChanges(); }, 15000);
     win.setInterval(renderTimer, 1000);
     win.addEventListener("focus", () => { if (!doc.hidden) void checkForExternalChanges(); });

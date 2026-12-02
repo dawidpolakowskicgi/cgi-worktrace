@@ -4,6 +4,15 @@ All notable changes to `Tavri` will be documented in this file.
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-02
+
+- Add a persistent reduced-distraction Focus mode with Today, the timer and a one-click return to the full interface.
+- Preview vacation dates from a My Time JSON export in Today. Only dates, duration and status are retained locally.
+
+- Point release checks and generated installer URLs at the repository's canonical `dawidpolakowskicgi/cgi-worktrace` location after its GitHub move
+- Continue accepting the legacy `CGITART` release URL so existing redirected metadata remains compatible
+- Give the shared CLI/desktop write lock an owner token and atomic release path so a finishing writer cannot remove a successor's lock during concurrent logging
+
 ## 0.5.0 - 2026-11-20
 
 - Give Today and Activity clearly different visual contexts: Today is the live plan and focus workspace, while Activity is the durable weekly record used for Friday timesheets, reports and exports

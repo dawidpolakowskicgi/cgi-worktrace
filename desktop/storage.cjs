@@ -9,9 +9,11 @@ const revision = text => createHash("sha256").update(text).digest("hex");
 async function withWriteLock(logDir, action) {
   await fs.mkdir(logDir, { recursive: true });
   const lock = path.join(logDir, ".tavri-write-lock");
+  const token = randomUUID();
+  const owner = path.join(lock, "owner");
   const deadline = Date.now() + 5000;
   while (true) {
-    try { await fs.mkdir(lock); break; }
+    try { await fs.mkdir(lock); await fs.writeFile(owner, token, { encoding: "utf8", flag: "wx", mode: 0o600 }); break; }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
       if (Date.now() >= deadline) throw new Error("The log folder is busy. Retry shortly. If Tavri or the CLI crashed, close both and remove .tavri-write-lock from the log folder.");
@@ -19,7 +21,17 @@ async function withWriteLock(logDir, action) {
     }
   }
   try { return await action(); }
-  finally { await fs.rmdir(lock); }
+  finally {
+    const release = `${lock}.release-${token}`;
+    try {
+      if ((await fs.readFile(owner, "utf8")) === token) {
+        await fs.rename(lock, release);
+        await fs.rm(release, { recursive: true, force: true });
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
 }
 
 async function atomicWrite(filePath, text) {
