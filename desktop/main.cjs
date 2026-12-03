@@ -556,8 +556,11 @@ function registerIpc(channel, action) {
   });
 }
 
+registerIpc("tavri:notes-create", (_event, isList) => handleDesktopAction(() => store.createNote(isList === true)));
+registerIpc("tavri:notes-rename", (_event, id, title, previous) => handleDesktopAction(() => store.renameNote(id, title, previous)));
 registerIpc("tavri:notes-list", () => handleDesktopAction(() => store.listNotes()));
 registerIpc("tavri:notes-read", (_event, id) => handleDesktopAction(() => store.readNotes(id)));
+registerIpc("tavri:notes-delete", (_event, id, rev) => handleDesktopAction(() => store.deleteNote(id, requireRevision(rev))));
 registerIpc("tavri:notes-save", (_event, text, rev, id) => handleDesktopAction(() => store.saveNotes(text, requireRevision(rev), id)));
 registerIpc("tavri:leave-record", (_event, start, end) => handleDesktopAction(() => store.recordLeave(start, end)));
 registerIpc("tavri:leave-dates", () => handleDesktopAction(() => store.listLeaveDates()));

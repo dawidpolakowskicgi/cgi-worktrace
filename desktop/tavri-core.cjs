@@ -443,6 +443,29 @@ class TavriStore {
     return path.join(this.logDir, "notes", id + (id.endsWith("-list") ? ".json" : ".txt"));
   }
 
+  async createNote(isList) {
+    return withWriteLock(this.logDir, async () => {
+      const useDefault = !isList && !statSync(this.notePath("default"), { throwIfNoEntry: false });
+      const id = useDefault ? "default" : randomUUID() + (isList ? "-list" : "");
+      const file = this.notePath(id);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await atomicWrite(file, isList ? "[]" : "");
+      return id;
+    });
+  }
+
+  async renameNote(id, title, previous) {
+    const file = this.notePath(id);
+    if (typeof title !== "string" || /[\r\n]/.test(title)) throw new TavriCoreError("Invalid note name.");
+    return withWriteLock(this.logDir, async () => {
+      await fs.access(file);
+      const current = await this.readTextIfExists(file + ".title");
+      if (current === title) return;
+      if (current !== previous) throw new TavriCoreError("Notes changed on disk. Copy your draft and refresh before saving.");
+      await atomicWrite(file + ".title", title);
+    });
+  }
+
   async listNotes() {
     let files;
     try { files = await fs.readdir(path.join(this.logDir, "notes"), { withFileTypes: true }); }
@@ -452,21 +475,25 @@ class TavriStore {
       .map(file => file.name).sort();
     const notes = [];
     for (const id of ["default", ...ids]) {
-      const { text } = await this.readNotes(id);
-      if (id === "default" && !text) continue;
+      const { text, revision, title } = await this.readNotes(id);
+      if (id === "default" && !text) {
+        try { await fs.access(this.notePath(id)); }
+        catch (error) { if (error.code === "ENOENT") continue; throw error; }
+      }
       let label = text;
       if (id.endsWith("-list")) {
         try { label = listItems(text).find(item => item.text.trim())?.text || ""; }
         catch { label = id; }
       }
-      notes.push({ id, label: label.trimStart().split(/\r?\n/, 1)[0].slice(0, 80) });
+      notes.push({ id, revision, label: title || label.trimStart().split(/\r?\n/, 1)[0].slice(0, 80) });
     }
     return notes;
   }
 
   async readNotes(id = "default") {
-    const text = await this.readTextIfExists(this.notePath(id));
-    return { text, revision: revision(text) };
+    const file = this.notePath(id);
+    const [text, title] = await Promise.all([this.readTextIfExists(file), this.readTextIfExists(file + ".title")]);
+    return { text, title, revision: revision(text) };
   }
 
   async saveNotes(text, expectedRevision, id = "default") {
@@ -480,6 +507,16 @@ class TavriStore {
       await fs.mkdir(path.dirname(file), { recursive: true });
       await atomicWrite(file, text);
       return revision(text);
+    });
+  }
+
+  async deleteNote(id, expectedRevision) {
+    const file = this.notePath(id);
+    return withWriteLock(this.logDir, async () => {
+      const current = await this.readNotes(id);
+      if (current.revision !== expectedRevision) throw new TavriCoreError("This note changed on disk. Refresh before deleting.");
+      await fs.rm(file + ".title", { force: true });
+      await fs.rm(file, { force: true });
     });
   }
 
