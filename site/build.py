@@ -36,10 +36,11 @@ for release in releases:
     date = escape(release["published_at"][:10])
     summary = escape(summaries.get(tag) or next((line.strip("#* -") for line in (release["body"] or "").splitlines() if line.strip() and not line.startswith("#")), "View release details and archived downloads on GitHub."))
     history.append(f'<article class="release"><time datetime="{date}">{date}</time><div><h3><a href="{escape(release["html_url"])}">{title}</a></h3><p>{summary}</p></div></article>')
+screens = ("timer", "timeline", "weekly-review", "notes-overview", "open-checklist")
 schema = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tavri",
           "url": site, "applicationCategory": "ProductivityApplication", "operatingSystem": "macOS, Linux, Windows",
           "softwareVersion": latest["tag_name"].lstrip("v"), "author": {"@type": "Person", "name": "Dawid Polakowski"},
-          "screenshot": [site + name + ".png" for name in ("timer", "timeline", "weekly-review")],
+          "screenshot": [site + name + ".png" for name in screens],
           "license": repo + "/blob/main/LICENSE", "downloadUrl": latest["html_url"],
           "description": "A local desktop and terminal work journal for tracking tasks and preparing weekly timesheets."}
 page = (root / "site/index.html").read_text().replace("{{SCHEMA}}", json.dumps(schema).replace("<",r"\u003c"))
@@ -50,5 +51,5 @@ page = page.replace("{{VERSION}}", escape(latest["tag_name"])).replace("{{DOWNLO
 for source, target in [("site/style.css", "style.css"), ("assets/tavri-mark.svg", "mark.svg"), ("src/Screenshot-focus-flow.png", "desktop.png")]:
     shutil.copyfile(root / source, out / target)
 
-for screen in ("timer", "timeline", "weekly-review"):
+for screen in screens:
     shutil.copyfile(root / "src" / f"Screenshot-{screen}.png", out / f"{screen}.png")
