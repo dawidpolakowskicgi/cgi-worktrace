@@ -4,6 +4,13 @@ All notable changes to `Tavri` will be documented in this file.
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-03
+
+- Write and save plain text in the new Notes tab. Notes live in tavri-notes.txt in the journal folder and stay separate from activity reports.
+
+- Record annual leave directly from the activity composer or **My leave**. Pick a start date and optionally an end date. Tavri saves one entry per calendar day, including weekends, across weekly files.
+- Overlapping ranges add only missing days. Open the corresponding week from the leave history to review or correct an entry. Native leave is included in personal journal backups and works independently of My Time.
+
 ## 0.7.1 - 2026-12-03
 
 - Use the renamed Tavri GitHub repository for desktop update checks and installer downloads.
