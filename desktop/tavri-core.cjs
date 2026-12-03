@@ -403,17 +403,30 @@ class TavriStore {
     });
   }
 
-  async recordLeave(date) {
-    if (!isDateLiteral(date) || date < "1900-01-01" || date > "9998-12-31") {
-      throw new TavriCoreError("Choose a valid leave date.");
+  async recordLeave(start, end = start) {
+    if (!isDateLiteral(start) || !isDateLiteral(end) || start < "1900-01-01" || end > "9998-12-31" || end < start) {
+      throw new TavriCoreError("Choose valid From and To dates, with From before To.");
     }
-    const ref = this.weekStart(date);
+    const firstWeek = parseDateLiteral(this.weekStart(start)).getTime();
+    const lastWeek = parseDateLiteral(this.weekStart(end)).getTime();
+    // A recoverable journal transaction supports up to 2,000 weekly files.
+    if ((lastWeek - firstWeek) / (7 * DAY_MS) >= 2000) throw new TavriCoreError("Choose a shorter leave period.");
     return withWriteLock(this.logDir, async () => {
       await this.recoverTransactionUnlocked();
-      const week = await this.readWeekUnlocked(ref);
-      if (week.entries.some(entry => entry.date === date && entry.message === LEAVE_MESSAGE)) return false;
-      const line = date + " " + LEAVE_MESSAGE;
-      await this.commitTransactionUnlocked({ [ref]: week.text + line + "\n" }, { kind: "added", week: ref, after: line });
+      const files = {};
+      for (let monday = firstWeek; monday <= lastWeek; monday += 7 * DAY_MS) {
+        const ref = formatUtcDate(new Date(monday));
+        const week = await this.readWeekUnlocked(ref);
+        const existing = new Set(week.entries.filter(entry => entry.message === LEAVE_MESSAGE).map(entry => entry.date));
+        const lines = [];
+        for (let day = 0; day < 7; day++) {
+          const date = formatUtcDate(new Date(monday + day * DAY_MS));
+          if (date >= start && date <= end && !existing.has(date)) lines.push(date + " " + LEAVE_MESSAGE);
+        }
+        if (lines.length) files[ref] = week.text + lines.join("\n") + "\n";
+      }
+      if (!Object.keys(files).length) return false;
+      await this.commitTransactionUnlocked(files, { kind: "added", week: this.weekStart(start), after: start + " – " + end + " Annual leave" });
       return true;
     });
   }

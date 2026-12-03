@@ -781,6 +781,15 @@ app.whenReady().then(async () => {
   await click('#leaveDates button');
   await wait("window.tavriRenderer.getCurrentView() === 'week'");
   assert.equal(await js("window.tavriRenderer.getCurrentState().week.weekStart"), '2026-11-02');
+  await click('#entryLeaveButton');
+  await js("document.querySelector('#leaveDate').value = '2026-11-01'; document.querySelector('#leaveDate').dispatchEvent(new Event('input')); document.querySelector('#leaveEndDate').value = '2026-11-04'");
+  await click('#recordLeaveForm [type=submit]');
+  await wait("!document.querySelector('#leaveDialog').open && document.querySelector('#workspace').getAttribute('aria-busy') !== 'true'");
+  const expectedLeave = ["2026-11-04", "2026-11-03", "2026-11-02", "2026-11-01"];
+  assert.deepEqual(await js("window.tavri.listLeaveDates()"), expectedLeave);
+  assert.equal(await js("window.tavri.recordLeave('2026-11-01', '2026-11-04')"), false);
+  await assert.rejects(js("window.tavri.recordLeave('2026-11-04', '2026-11-01')"));
+  assert.deepEqual(await js("window.tavri.listLeaveDates()"), expectedLeave);
   console.log("PASS native leave entry, history, duplicate prevention and journal navigation");
   clearTimeout(timeout);
   // Test profile is disposable; destroy windows before removing its files.

@@ -114,8 +114,9 @@
   <dialog id="leaveDialog" aria-labelledby="leaveDialogTitle">
     <form id="recordLeaveForm">
       <h2 id="leaveDialogTitle">Log leave</h2>
-      <label class="field">Date<input type="date" id="leaveDate" min="1900-01-01" max="9998-12-31" required></label>
-      <p class="field-help">Save one leave day to your weekly activity log.</p>
+      <label class="field">From<input type="date" id="leaveDate" min="1900-01-01" max="9998-12-31" required></label>
+      <label class="field">To<input type="date" id="leaveEndDate" max="9998-12-31"></label>
+      <p class="field-help">Leave To empty for one day. A range includes both dates and weekends.</p>
       <p id="leaveError" role="alert"></p>
       <div class="dialog-actions"><button id="cancelLeaveButton" type="button">Cancel</button><button class="primary-button" type="submit">Log leave</button></div>
     </form>

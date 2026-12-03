@@ -860,6 +860,8 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
 
   function openLeave(date) {
     $("leaveDate").value = date;
+    $("leaveEndDate").value = "";
+    $("leaveEndDate").min = date;
     $("leaveError").textContent = "";
     $("leaveDialog").showModal();
     $("leaveDate").focus();
@@ -871,11 +873,11 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     if (submit.disabled) return;
     submit.disabled = true;
     try {
-      const added = await api.recordLeave($("leaveDate").value);
+      const added = await api.recordLeave($("leaveDate").value, $("leaveEndDate").value || $("leaveDate").value);
       $("leaveDialog").close();
       await loadState();
       if (view === "leave") await refreshLeave();
-      setStatus(t(added ? "Leave recorded." : "This leave day is already recorded."));
+      setStatus(t(added ? "Leave recorded." : "All selected days are already recorded."));
     } catch (error) { $("leaveError").textContent = error.message; }
     finally { submit.disabled = false; }
   }
@@ -1166,6 +1168,7 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     $("entryLeaveButton").onclick = () => openLeave($("entryDateInput").value || state.today.date);
     $("newLeaveButton").onclick = () => openLeave(state.today.date);
     $("cancelLeaveButton").onclick = () => $("leaveDialog").close();
+    $("leaveDate").oninput = () => { $("leaveEndDate").min = $("leaveDate").value; };
     $("recordLeaveForm").onsubmit = saveLeave;
     setupTemplates();
     $("themeSelect").replaceChildren(); $("themeGallery").replaceChildren();
