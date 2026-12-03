@@ -13,6 +13,7 @@ async function invoke(channel, ...args) {
 }
 
 contextBridge.exposeInMainWorld("tavri", {
+  getLeavePreview: () => invoke("tavri:leave-preview"),
   getFocus: () => invoke("tavri:focus-get"),
   createFocusTask: (input, revision) => invoke("tavri:focus-create", input, revision),
   updateFocusTask: (id, input, revision) => invoke("tavri:focus-update", id, input, revision),
