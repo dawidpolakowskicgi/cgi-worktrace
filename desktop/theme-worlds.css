@@ -247,3 +247,6 @@ body:is([data-theme="grand-budapest"], [data-theme="foundation"], [data-theme="d
 [data-theme-choice="narnia"] .theme-preview, [data-theme-choice="doctor-who"] .theme-preview, [data-theme-choice="daft-punk"] .theme-preview { border-radius: 12px; border-top: 3px solid var(--preview-accent); }
 [data-theme-choice="blade-runner"] .theme-preview, [data-theme-choice="alien"] .theme-preview, [data-theme-choice="witcher"] .theme-preview, [data-theme-choice="hunger-games"] .theme-preview, [data-theme-choice="stranger-things"] .theme-preview, [data-theme-choice="x-files"] .theme-preview, [data-theme-choice="last-of-us"] .theme-preview, [data-theme-choice="bowie"] .theme-preview, [data-theme-choice="radiohead"] .theme-preview { border-left: 4px solid var(--preview-accent); }
 [data-theme-choice="pink-floyd"] .preview-header { background: linear-gradient(90deg, #ff9999, #ffd58f, #e9ef9c, #a1e5bd, #a8ddeb, #d5adf2); height: 4px; }
+
+/* Selected navigation uses the same full frame in every theme. */
+body[data-theme] .sidebar .tab.is-active { border: 1px solid var(--accent-border, var(--accent)); box-shadow: none; }

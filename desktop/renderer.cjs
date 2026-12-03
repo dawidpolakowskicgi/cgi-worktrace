@@ -842,26 +842,133 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
   function syncPeriodLabel() {
     if (state) $("weekLabel").textContent = selectedRange ? `${selectedRange.start} – ${selectedRange.end}` : t("Week of") + " " + dateLabel(state.week.weekStart);
   }
-  let noteId = "default";
-  async function updateNoteList() {
-    const notes = await api.listNotes();
-    if (!notes.some(note => note.id === noteId)) notes.unshift({id: noteId, label: ""});
-    const options = notes.map(note => {
-      const option = doc.createElement("option");
-      option.textContent = note.label || t("Untitled note");
-      option.value = note.id;
-      option.dataset.noI18n = "";
-      return option;
+  let noteId = null;
+  // Only the grip starts a drag, so selecting text and editing a block work normally.
+  let draggedRow = null;
+  function addGrip(row, label, move) {
+    const grip = el("button", "note-grip", "⠿");
+    grip.type = "button";
+    grip.draggable = true;
+    grip.title = t("Drag to reorder");
+    grip.setAttribute("aria-label", grip.title + " · " + label);
+    grip.onkeydown = event => {
+      if (!event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+      event.preventDefault();
+      const target = event.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+      if (target) move(row, target, event.key === "ArrowDown");
+    };
+    grip.ondragstart = event => {
+      draggedRow = row;
+      event.dataTransfer.setData("application/x-tavri-reorder", "1");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setDragImage(row, 12, 12);
+    };
+    const sameGroup = () => draggedRow && draggedRow.parentElement === row.parentElement;
+    const after = event => event.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2;
+    row.ondragover = event => {
+      if (!sameGroup()) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      row.dataset.drop = after(event) ? "after" : "before";
+    };
+    row.ondragleave = event => { if (!row.contains(event.relatedTarget)) delete row.dataset.drop; };
+    row.ondrop = event => {
+      if (!sameGroup()) return;
+      event.preventDefault();
+      const source = draggedRow;
+      draggedRow = null;
+      delete row.dataset.drop;
+      if (source !== row) move(source, row, after(event));
+    };
+    grip.ondragend = () => {
+      draggedRow = null;
+      row.parentElement?.querySelectorAll("[data-drop]").forEach(node => delete node.dataset.drop);
+    };
+    row.prepend(grip);
+  }
+  function movedIndex(source, target, after) {
+    const siblings = [...target.parentElement.children];
+    const from = siblings.indexOf(source);
+    const to = siblings.indexOf(target);
+    return to + Number(after) - Number(from < to);
+  }
+  let displayedNotes = [];
+  const orderKey = () => "tavri-note-order:" + state.config.logDir;
+  function renderNoteList() {
+    const rows = displayedNotes.map(note => {
+      const row = el("li", "saved-note");
+      const label = note.label || t("Untitled note");
+      const open = button(label, () => navigateNotes(() => loadNotes(false, note.id)), "text-button note-title");
+      open.dataset.noI18n = "";
+      open.dataset.noteId = note.id;
+      if (noteId === note.id && !$("noteDetail").hidden) open.setAttribute("aria-current", "true");
+      const kind = el("span", "note-kind", t(note.id.endsWith("-list") ? "List" : "Text note"));
+      const copy = button(t("Copy"), () => copyNote(note.id), "text-button note-copy");
+      copy.setAttribute("aria-label", t("Copy to clipboard") + " · " + label);
+      const remove = button(t("Remove"), () => removeNote(note), "text-button note-remove");
+      remove.setAttribute("aria-label", t("Remove") + " · " + label);
+      row.append(kind, open, copy, remove);
+      addGrip(row, label, (source, target, after) => {
+        const from = [...target.parentElement.children].indexOf(source);
+        const to = movedIndex(source, target, after);
+        displayedNotes.splice(to, 0, displayedNotes.splice(from, 1)[0]);
+        win.localStorage.setItem(orderKey(), JSON.stringify(displayedNotes.map(entry => entry.id)));
+        renderNoteList();
+        $("savedNotes").children[to].firstChild.focus();
+      });
+      return row;
     });
-    $("noteSelect").replaceChildren(...options);
-    $("noteSelect").value = noteId;
+    $("savedNotes").replaceChildren(...rows);
+  }
+  async function removeNote(note) {
+    if (notesPending) return;
+    notesPending = true;
+    try {
+      const current = note.id === noteId;
+      const title = t(note.id.endsWith("-list") ? "Delete this entire list?" : "Delete this note?");
+      if (!await confirm(title, note.label || t("Untitled note"), t("Remove"))) return;
+      await api.deleteNote(note.id, current ? notesRevision : note.revision);
+      if (current) {
+        noteId = null;
+        notesRevision = savedNotes = $("notesText").value = "";
+        items = [];
+        $("noteItems").replaceChildren();
+        $("noteDetail").hidden = true;
+      }
+      await updateNoteList();
+      storage.set(orderKey(), JSON.stringify(displayedNotes.map(entry => entry.id)));
+      $("noteNew").focus();
+    } catch (error) { setStatus(t(error.message), "error"); }
+    finally { notesPending = false; }
+  }
+  async function updateNoteList() {
+    displayedNotes = await api.listNotes();
+    if (noteId && !displayedNotes.some(note => note.id === noteId)) displayedNotes.unshift({id: noteId, label: ""});
+    let order;
+    try { order = JSON.parse(storage.get(orderKey()) || "[]"); } catch { order = []; }
+    if (Array.isArray(order)) {
+      const rank = new Map(order.map((id, i) => [id, i]));
+      displayedNotes.sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
+    }
+    renderNoteList();
   }
   let items = [];
+  async function copyNote(id) {
+    try {
+      const raw = id === noteId ? $("notesText").value : (await api.readNotes(id)).text;
+      const text = id.endsWith("-list") ? JSON.parse(raw || "[]").map(item => item.text).join("\n") : raw;
+      await copyNoteText(text);
+    } catch (error) { setStatus(error.message, "error"); }
+  }
+  async function copyNoteText(text) {
+    try { await api.copyText(text); setStatus(t("Copied to clipboard.")); }
+    catch (error) { setStatus(error.message, "error"); }
+  }
   function syncItems() {
     $("notesText").value = JSON.stringify(items);
     updateNotesStatus();
   }
-  function renderItems(focusIndex) {
+  function renderItems(focusIndex, edit = false) {
     const container = $("noteItems");
     container.replaceChildren();
     for (const [index, item] of items.entries()) {
@@ -870,7 +977,36 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
       area.rows = 2;
       area.value = item.text;
       area.setAttribute("aria-label", t("List item") + " " + (index + 1));
+      area.hidden = true;
+      const read = el("button", "item-text", item.text || t("Empty item"));
+      read.type = "button";
+      read.dataset.noI18n = "";
+      read.title = t("Click to copy. Double-click or press F2 to edit.");
+      let timer;
+      function startEditing() {
+        win.clearTimeout(timer);
+        read.hidden = true;
+        area.hidden = false;
+        area.focus();
+      }
+      read.onclick = event => {
+        win.clearTimeout(timer);
+        if (!event.detail) void copyNoteText(item.text);
+        else if (event.detail === 1) timer = win.setTimeout(() => copyNoteText(item.text), 350);
+      };
+      read.ondblclick = startEditing;
+      read.onkeydown = event => {
+        if (event.key === "F2") { event.preventDefault(); startEditing(); }
+      };
       area.oninput = () => { item.text = area.value; syncItems(); };
+      area.onblur = () => {
+        read.textContent = item.text || t("Empty item");
+        read.hidden = false;
+        area.hidden = true;
+      };
+      area.onkeydown = event => {
+        if (event.key === "Escape") area.blur();
+      };
       if (item.checked !== null) {
         const checkbox = el("input");
         checkbox.type = "checkbox";
@@ -891,7 +1027,7 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
         syncItems(); renderItems(to);
       }
       const toggleLabel = item.checked === null ? "Add checkbox" : "Remove checkbox";
-      action(toggleLabel, t(toggleLabel), () => {
+      action(toggleLabel, item.checked === null ? "☐+" : "☐−", () => {
         item.checked = item.checked === null ? false : null;
         syncItems(); renderItems(index);
       });
@@ -900,18 +1036,31 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
       action("Remove", "−", () => {
         items.splice(index, 1); syncItems(); renderItems(Math.min(index, items.length - 1));
       });
-      row.append(area, actions);
+      row.append(read, area, actions);
+      addGrip(row, t("List item") + " " + (index + 1), (source, target, after) => {
+        const from = [...container.children].indexOf(source);
+        const to = movedIndex(source, target, after);
+        items.splice(to, 0, items.splice(from, 1)[0]);
+        syncItems(); renderItems(to);
+      });
+      row.append(row.querySelector(".note-grip"));
       container.append(row);
     }
-    if (focusIndex !== undefined) (container.children[focusIndex]?.querySelector("textarea") || $("itemAdd")).focus();
+    if (focusIndex !== undefined) {
+      const read = container.children[focusIndex]?.querySelector(".item-text");
+      if (edit && read) read.ondblclick();
+      else (read || $("itemAdd")).focus();
+    }
   }
   let notesRevision = "";
   let savedNotes = "";
+  let savedTitle = "";
+  const noteDirty = () => $("notesText").value !== savedNotes || $("noteName").value !== savedTitle;
   let notesPending = false;
   async function loadNotes(discard = false, id = noteId) {
     if (notesPending) return;
     const area = $("notesText");
-    if (area.value !== savedNotes && (!discard || !await confirm("Discard draft", "Unsaved changes", "Discard draft"))) return;
+    if (noteId && noteDirty() && (!discard || !await confirm("Discard draft", "Unsaved changes", "Discard draft"))) return;
     area.readOnly = true;
     notesPending = true;
     try {
@@ -919,10 +1068,12 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
       const isList = id.endsWith("-list");
       items = isList && snapshot.text ? JSON.parse(snapshot.text) : [];
       noteId = id;
+      $("noteDetail").hidden = false;
       $("notesPlainLabel").hidden = isList;
       $("listEditor").hidden = !isList;
       renderItems();
       notesRevision = snapshot.revision;
+      $("noteName").value = savedTitle = snapshot.title;
       area.value = savedNotes = snapshot.text || (isList ? "[]" : "");
       await updateNoteList();
       $("notesStatus").textContent = t("Saved");
@@ -930,21 +1081,74 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     finally { notesPending = false; area.readOnly = !notesRevision; }
   }
   async function saveNotes() {
-    if (!notesRevision || notesPending) return;
+    if (!noteId || !noteDirty()) return true;
+    if (!notesRevision || notesPending) return false;
     const text = $("notesText").value;
+    const title = $("noteName").value;
     notesPending = true;
     try {
       notesRevision = await api.saveNotes(text, notesRevision, noteId);
       savedNotes = text;
+      if (title !== savedTitle) {
+        await api.renameNote(noteId, title, savedTitle);
+        savedTitle = title;
+      }
       await updateNoteList();
       updateNotesStatus();
-    } catch (error) { $("notesStatus").textContent = t(error.message); }
+      return true;
+    } catch (error) { $("notesStatus").textContent = t(error.message); return false; }
     finally { notesPending = false; }
   }
   function updateNotesStatus() {
-    $("notesStatus").textContent = t($("notesText").value === savedNotes ? "Saved" : "Unsaved changes");
+    $("notesStatus").textContent = t(noteDirty() ? "Unsaved changes" : "Saved");
   }
 
+  let noteNavigation = Promise.resolve();
+  async function shouldCloseNote() {
+    if (!noteDirty()) return true;
+    const dialog = $("noteExitDialog");
+    dialog.returnValue = "cancel";
+    const choice = new Promise(resolve => dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true }));
+    dialog.showModal();
+    switch (await choice) {
+      case "save": return saveNotes();
+      case "discard": return true;
+      default: return false;
+    }
+  }
+  function navigateNotes(action, prepare = saveNotes) {
+    noteNavigation = noteNavigation.then(async () => {
+      if (notesPending) return;
+      $("noteDetail").inert = true;
+      try {
+        if (await prepare()) await action();
+      } catch (error) { setStatus(error.message, "error"); }
+      finally { $("noteDetail").inert = false; }
+    });
+    return noteNavigation;
+  }
+  function newNote(isList) {
+    return navigateNotes(async () => {
+      const id = await api.createNote(isList);
+      await loadNotes(false, id);
+    }).then(() => { if (view === "notes" && !$("noteDetail").hidden) $("noteName").focus(); });
+  }
+  function closeNote() {
+    return navigateNotes(() => {
+      const previousId = noteId;
+      noteId = null;
+      notesRevision = savedNotes = $("notesText").value = "";
+      savedTitle = $("noteName").value = "";
+      $("noteDetail").hidden = true;
+      renderNoteList();
+      $("savedNotes").querySelector(`[data-note-id="${previousId}"]`)?.focus();
+    }, shouldCloseNote);
+  }
+
+  function refreshNotesView(discard = false) {
+    if (!$("noteDetail").hidden) return loadNotes(discard);
+    return updateNoteList().catch(error => setStatus(error.message, "error"));
+  }
   let leaveRead = 0;
   async function refreshLeave() {
     const request = ++leaveRead;
@@ -1014,7 +1218,7 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     $("exportMenu").hidden = ["edit", "reports", "team", "archive", "changes", "leave", "notes"].includes(view);
     renderProjectOptions(); renderVisible();
     if (state) teamReports.show(view);
-    if (view === "notes") void loadNotes();
+    if (view === "notes") void refreshNotesView();
     if (view === "leave") void refreshLeave();
     if (view === "changes" && state) void loadChangeEvents();
     if (calendarActive() && calendarDirty && !busy && state) void perform(async () => {});
@@ -1269,15 +1473,18 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
       toggleSimple(doc.body.dataset.simple !== "true");
       showView("today");
     };
-    $("itemAdd").onclick = () => { items.push({text: "", checked: null}); syncItems(); renderItems(items.length - 1); };
-    $("listNew").onclick = () => loadNotes(true, win.crypto.randomUUID() + "-list");
-    $("noteNew").onclick = () => loadNotes(true, win.crypto.randomUUID());
-    $("noteSelect").onchange = async () => {
-      await loadNotes(true, $("noteSelect").value);
-      $("noteSelect").value = noteId;
-    };
+    $("itemAdd").onclick = () => { items.push({text: "", checked: null}); syncItems(); renderItems(items.length - 1, true); };
+    $("listNew").onclick = () => newNote(true);
+    $("noteNew").onclick = () => newNote(false);
+    $("notesCopy").onclick = () => copyNote(noteId);
+    $("notesBack").onclick = closeNote;
+    $("noteName").oninput = updateNotesStatus;
+    doc.addEventListener("click", event => {
+      if (view !== "notes" || $("noteDetail").hidden || doc.querySelector("dialog[open]")) return;
+      if (!event.target.closest("button, input, textarea, select, a, label, summary, dialog, .saved-note")) void closeNote();
+    });
     $("notesText").oninput = updateNotesStatus;
-    $("notesSave").onclick = saveNotes;
+    $("notesSave").onclick = () => navigateNotes(() => {});
     $("entryLeaveButton").onclick = () => openLeave($("entryDateInput").value || state.today.date);
     $("newLeaveButton").onclick = () => openLeave(state.today.date);
     $("cancelLeaveButton").onclick = () => $("leaveDialog").close();
@@ -1400,7 +1607,7 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     $("copyWeeklyReviewButton").addEventListener("click", copyWeeklyReview);
     fields.forEach(id => $(id).addEventListener("input", persistDraft));
     $("cancelEditButton").addEventListener("click", () => { endEditing(); $("entryInput").focus(); setStatus("Editing cancelled. Your new activity draft has been restored."); });
-    $("refreshButton").addEventListener("click", async () => { if (view === "notes") { await loadNotes(true); return; } if (await loadState()) { await loadFocus(); teamReports.show(view); if (view === "leave") await refreshLeave(); else if (view === "archive") await searchArchive(); else if (view === "changes") await loadChangeEvents(); else setStatus(editor.dirty ? "Refreshed. Your unsaved weekly file draft was kept." : "Up to date."); } });
+    $("refreshButton").addEventListener("click", async () => { if (view === "notes") { await refreshNotesView(true); return; } if (await loadState()) { await loadFocus(); teamReports.show(view); if (view === "leave") await refreshLeave(); else if (view === "archive") await searchArchive(); else if (view === "changes") await loadChangeEvents(); else setStatus(editor.dirty ? "Refreshed. Your unsaved weekly file draft was kept." : "Up to date."); } });
     $("weekRefInput").addEventListener("change", () => loadState($("weekRefInput").value));
     $("previousWeekButton").addEventListener("click", () => state && loadState(shiftedDate(state.week.weekStart, -7)));
     $("nextWeekButton").addEventListener("click", () => state && loadState(shiftedDate(state.week.weekStart, 7)));
@@ -1461,7 +1668,10 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     $("discardEditorButton").addEventListener("click", async () => { if (!editor.dirty || await confirm("Discard this file draft?", "Your unsaved changes to the weekly file will be discarded.", "Discard draft")) { editor.dirty = false; storage.remove("tavri-week-draft"); if (state) renderState(state); setStatus("Weekly file draft discarded."); } });
     doc.addEventListener("keydown", event => {
       if (event.key === "Escape" && doc.fullscreenElement === $("timelinePanel")) { event.preventDefault(); void doc.exitFullscreen(); return; }
-      if (busy || $("confirmDialog").open || $("helpDialog").open) return;
+      if (busy || doc.querySelector("dialog[open]")) return;
+      if (event.key === "Escape" && view === "notes" && !$("noteDetail").hidden) {
+        event.preventDefault(); void closeNote(); return;
+      }
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "n") { event.preventDefault(); if (!editing) { showView("week"); void setActivityMode("list").then(() => $("entryInput").focus()); } }
       else if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !$("composer").hidden) { event.preventDefault(); $("entryForm").requestSubmit(); }
