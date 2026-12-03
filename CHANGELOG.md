@@ -4,6 +4,10 @@ All notable changes to `Tavri` will be documented in this file.
 
 ## Unreleased
 
+## 0.7.1 - 2026-12-03
+
+- Use the renamed Tavri GitHub repository for desktop update checks and installer downloads.
+
 ## 0.7.0 - 2026-12-03
 
 - Automatically refresh the vacation preview in Today when Tavri regains focus and every ten seconds while visible. Open the updated My Time desktop app once on the same computer to start syncing.
