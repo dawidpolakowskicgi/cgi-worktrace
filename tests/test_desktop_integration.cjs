@@ -792,6 +792,8 @@ app.whenReady().then(async () => {
   assert.deepEqual(await js("window.tavri.listLeaveDates()"), expectedLeave);
   console.log("PASS native leave entry, history, duplicate prevention and journal navigation");
   await click('[data-view=notes]');
+  assert.equal(await js("document.querySelector('#noteDetail').hidden"), true);
+  await click('#noteNew');
   await wait("!document.querySelector('#notesText').readOnly");
   await js("document.querySelector('#notesText').value = 'Plain text\\n<example>'; document.querySelector('#notesText').dispatchEvent(new Event('input'))");
   await click('[data-view=week]');
@@ -804,11 +806,21 @@ app.whenReady().then(async () => {
   await wait("!document.querySelector('#notesText').readOnly && document.querySelector('#notesText').value === ''");
   const literal = "  **literal** <b>😀</b>\n\n  trailing spaces  ";
   await input('#notesText', literal);
+  await click('#notesCopy');
+  assert.equal(clipboard.readText(), literal);
+  const secondId = await js("document.querySelector('#savedNotes [aria-current]').dataset.noteId");
+  await click('#notesBack');
+  await wait("document.querySelector('#noteExitDialog').open");
+  await click('#noteExitDialog [value=save]');
+  await wait("document.querySelector('#noteDetail').hidden");
+  await click('#savedNotes [data-note-id="' + secondId + '"]');
+  await wait("!document.querySelector('#noteDetail').hidden && !document.querySelector('#notesText').readOnly");
+  assert.equal(await js("document.querySelector('#notesText').value"), literal);
   await click('#notesSave');
   await wait("(async () => (await window.tavri.listNotes()).length === 2)()");
-  const otherNote = await js("document.querySelector('#noteSelect').value");
+  const otherNote = await js("document.querySelector('#savedNotes [aria-current]').dataset.noteId");
   assert.equal(await js("(async () => (await window.tavri.readNotes(" + JSON.stringify(otherNote) + ")).text)()"), literal);
-  await change('#noteSelect', 'default');
+  await click('#savedNotes [data-note-id="default"]');
   await wait("document.querySelector('#notesText').value.includes('<example>')");
   await click('#listNew');
   await wait("!document.querySelector('#listEditor').hidden && !document.querySelector('#notesText').readOnly");
@@ -823,12 +835,92 @@ app.whenReady().then(async () => {
   assert.equal(await js("document.querySelector('#noteItems input').checked"), true);
   assert.equal(await js("getComputedStyle(document.querySelector('#noteItems textarea')).textDecorationLine"), 'none');
   await click('#notesSave');
-  await wait("(async () => (await window.tavri.listNotes()).length === 3)()");
-  const listId = await js("document.querySelector('#noteSelect').value");
+  await wait("!document.querySelector('#noteDetail').inert && (async () => (await window.tavri.listNotes()).length === 3)()");
+  const listId = await js("document.querySelector('#savedNotes [aria-current]').dataset.noteId");
   const stored = JSON.parse((await js("window.tavri.readNotes(" + JSON.stringify(listId) + ")")).text);
   assert.deepEqual(stored, [{text:'Second',checked:true},{text:'First',checked:null}]);
+  const dragAfter = (list) => js(`(() => {
+    const root = document.querySelector(${JSON.stringify(list)});
+    const source = root.firstElementChild.querySelector('.note-grip');
+    const target = root.lastElementChild;
+    const transfer = new DataTransfer();
+    for (const [type, element] of [['dragstart', source], ['dragover', target], ['drop', target]]) {
+      element.dispatchEvent(new DragEvent(type, {bubbles:true, cancelable:true, dataTransfer:transfer, clientY:target.getBoundingClientRect().bottom-1}));
+    }
+  })()`);
+  await dragAfter('#noteItems');
+  assert.equal(await js("document.querySelector('#noteItems textarea').value"), 'First');
+  const firstId = await js("document.querySelector('#savedNotes [data-note-id]').dataset.noteId");
+  await dragAfter('#savedNotes');
+  assert.equal(await js("document.querySelector('#savedNotes li:last-child [data-note-id]').dataset.noteId"), firstId);
+  assert.equal(await js("document.querySelector('#savedNotes [aria-current]').dataset.noteId"), listId);
+  await click('#notesSave');
+  await wait("(async () => JSON.parse((await window.tavri.readNotes(" + JSON.stringify(listId) + ")).text)[0].text === 'First')()");
+  await click('[data-view=week]');
+  await click('[data-view=notes]');
+  await wait("!document.querySelector('#notesText').readOnly");
+  assert.equal(await js("document.querySelector('#savedNotes li:last-child [data-note-id]').dataset.noteId"), firstId);
+  await click('#noteItems .item-text');
+  assert.equal(clipboard.readText(), 'First');
+  await js("document.querySelector('#noteItems .item-text').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}))");
+  assert.equal(await js("document.activeElement === document.querySelector('#noteItems textarea')"), true);
+  await input('#noteItems textarea', 'demo@example.org');
+  await js("document.activeElement.blur()");
+  assert.equal(await js("document.querySelector('#noteItems .item-text').textContent"), 'demo@example.org');
   await click('#noteItems li:last-child .note-item-actions button:last-child');
   assert.equal(await count('#noteItems li'), 1);
+  await click('#noteItems li .note-item-actions button');
+  const checkLeft = await js(`(() => {
+    const row = document.querySelector('#noteItems li');
+    const check = row.querySelector('input[type=checkbox]').getBoundingClientRect();
+    const text = row.querySelector('.item-text').getBoundingClientRect();
+    return check.width > 0 && check.right <= text.left && check.top < text.bottom && check.bottom > text.top;
+  })()`);
+  assert.equal(checkLeft, true);
+  const removeSelector = id => '#savedNotes li:has([data-note-id="' + id + '"]) .note-remove';
+  await click(removeSelector(listId));
+  await click('#confirmDialog [value=cancel]');
+  await js("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+  assert.equal(await count(removeSelector(listId)), 1);
+  for (const id of [listId, 'default', otherNote]) {
+    await click(removeSelector(id));
+    await wait("document.querySelector('#confirmDialog').open");
+    await click('#confirmAccept');
+    await wait("!document.querySelector(" + JSON.stringify(removeSelector(id)) + ")");
+  }
+  assert.deepEqual(await js("window.tavri.listNotes()"), []);
+  assert.equal(await js("document.querySelector('#noteDetail').hidden"), true);
+  for (let i = 0; i < 5; i++) {
+    await click(i % 2 ? '#listNew' : '#noteNew');
+    await wait("document.activeElement.id === 'noteName' && !document.querySelector('#noteDetail').inert");
+    await input('#noteName', 'Draft ' + i);
+    // Move focus away before checking that the next new editor receives it.
+    await js("document.querySelector('#noteName').blur()");
+  }
+  await js("document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true}))");
+  await wait("document.querySelector('#noteExitDialog').open");
+  await click('#noteExitDialog [value=cancel]');
+  await wait("!document.querySelector('#noteDetail').inert");
+  assert.equal(await js("document.querySelector('#noteName').value"), 'Draft 4');
+  await click('#notesBack');
+  await wait("document.querySelector('#noteExitDialog').open");
+  await click('#noteExitDialog [value=save]');
+  await wait("document.querySelector('#noteDetail').hidden");
+  const drafts = await js("window.tavri.listNotes()");
+  assert.deepEqual(drafts.map(n => n.label).sort(), ['Draft 0','Draft 1','Draft 2','Draft 3','Draft 4']);
+  const selectedDraft = drafts.find(n => n.label === 'Draft 1');
+  await click('#savedNotes [data-note-id="' + selectedDraft.id + '"]');
+  await wait("document.querySelector('#noteName').value === 'Draft 1' && !document.querySelector('#noteDetail').inert");
+  await input('#noteName', 'New list name');
+  await click('#itemAdd');
+  await input('#noteItems textarea', 'Keep this text');
+  await click('#savedNotesTitle');
+  await wait("document.querySelector('#noteExitDialog').open");
+  await click('#noteExitDialog [value=save]');
+  await wait("document.querySelector('#noteDetail').hidden");
+  const persisted = await js("window.tavri.readNotes(" + JSON.stringify(selectedDraft.id) + ")");
+  assert.equal(persisted.title, 'New list name');
+  assert.equal(JSON.parse(persisted.text)[0].text, 'Keep this text');
   console.log("PASS plain-text notes, draft navigation and local persistence");
   clearTimeout(timeout);
   // Test profile is disposable; destroy windows before removing its files.
