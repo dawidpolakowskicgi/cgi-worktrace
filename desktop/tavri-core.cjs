@@ -431,6 +431,22 @@ class TavriStore {
     });
   }
 
+  async readNotes() {
+    const text = await this.readTextIfExists(path.join(this.logDir, "tavri-notes.txt"));
+    return { text, revision: revision(text) };
+  }
+
+  async saveNotes(text, expectedRevision) {
+    if (typeof text !== "string") throw new TavriCoreError("Invalid note text.");
+    return withWriteLock(this.logDir, async () => {
+      const current = await this.readNotes();
+      if (text === current.text) return current.revision;
+      if (current.revision !== expectedRevision) throw new TavriCoreError("Notes changed on disk. Copy your draft and refresh before saving.");
+      await atomicWrite(path.join(this.logDir, "tavri-notes.txt"), text);
+      return revision(text);
+    });
+  }
+
   async listLeaveDates() {
     await this.recoverPendingTransaction();
     const dates = new Set();

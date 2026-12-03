@@ -5,7 +5,7 @@ const { createActivityViews } = typeof module !== "undefined" ? require("./activ
 const { createTeamReportsUi } = typeof module !== "undefined" ? require("./team-reports-ui.cjs") : globalThis.TavriTeamReportsUi;
 const { createThemeSymbol } = typeof module !== "undefined" ? require("./theme-symbols.cjs") : globalThis.TavriThemeSymbols;
 const { activityTemplates, buildTemplateDescription } = typeof module !== "undefined" ? require("./activity-templates.cjs") : globalThis.TavriActivityTemplates;
-const viewTitles = { leave: "My leave", week: "Activity", today: "Today", archive: "Search archive", changes: "Change history", diagram: "Insights", reports: "Reports", team: "Team", edit: "Settings" };
+const viewTitles = { notes: "Notes", leave: "My leave", week: "Activity", today: "Today", archive: "Search archive", changes: "Change history", diagram: "Insights", reports: "Reports", team: "Team", edit: "Settings" };
 
 const { appearanceThemes } = typeof module !== "undefined" ? require("./appearance-themes.cjs") : globalThis.TavriAppearance;
 const i18n = typeof module !== "undefined" ? require("./i18n.cjs") : globalThis.TavriI18n;
@@ -174,11 +174,11 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     $("modeToolbar").hidden = view !== "week";
     $("modeAddButton").hidden = view !== "week" || activityMode === "list" || Boolean(editing);
     $("composer").hidden = !["week", "today"].includes(view) || (view === "week" && activityMode !== "list" && !editing);
-    $("metrics").hidden = ["edit", "reports", "team", "archive", "changes", "leave"].includes(view) || calendarActive();
+    $("metrics").hidden = ["edit", "reports", "team", "archive", "changes", "leave", "notes"].includes(view) || calendarActive();
     $("weekView").hidden = view !== "week" || activityMode !== "list";
     $("timelinePanel").hidden = view !== "week" || activityMode !== "timeline";
     $("calendarPanel").hidden = !calendarActive();
-    $("periodToolbar").hidden = ["today", "reports", "team", "archive", "changes", "leave"].includes(view) || calendarActive() || (view === "edit" && !$("advancedSettings").open);
+    $("periodToolbar").hidden = ["today", "reports", "team", "archive", "changes", "leave", "notes"].includes(view) || calendarActive() || (view === "edit" && !$("advancedSettings").open);
     doc.querySelectorAll("[data-activity-mode]").forEach(tab => {
       const active = tab.dataset.activityMode === activityMode;
       tab.setAttribute("aria-selected", String(active)); tab.tabIndex = active ? 0 : -1;
@@ -842,6 +842,38 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
   function syncPeriodLabel() {
     if (state) $("weekLabel").textContent = selectedRange ? `${selectedRange.start} – ${selectedRange.end}` : t("Week of") + " " + dateLabel(state.week.weekStart);
   }
+  let notesRevision = "";
+  let savedNotes = "";
+  let notesPending = false;
+  async function loadNotes(discard = false) {
+    if (notesPending) return;
+    const area = $("notesText");
+    if (area.value !== savedNotes && (!discard || !await confirm("Discard draft", "Unsaved changes", "Discard draft"))) return;
+    area.readOnly = true;
+    notesPending = true;
+    try {
+      const snapshot = await api.readNotes();
+      notesRevision = snapshot.revision;
+      area.value = savedNotes = snapshot.text;
+      $("notesStatus").textContent = t("Saved");
+    } catch (error) { $("notesStatus").textContent = error.message; }
+    finally { notesPending = false; area.readOnly = !notesRevision; }
+  }
+  async function saveNotes() {
+    if (!notesRevision || notesPending) return;
+    const text = $("notesText").value;
+    notesPending = true;
+    try {
+      notesRevision = await api.saveNotes(text, notesRevision);
+      savedNotes = text;
+      updateNotesStatus();
+    } catch (error) { $("notesStatus").textContent = t(error.message); }
+    finally { notesPending = false; }
+  }
+  function updateNotesStatus() {
+    $("notesStatus").textContent = t($("notesText").value === savedNotes ? "Saved" : "Unsaved changes");
+  }
+
   let leaveRead = 0;
   async function refreshLeave() {
     const request = ++leaveRead;
@@ -896,7 +928,7 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     doc.querySelectorAll(".view").forEach(section => section.classList.toggle("is-active", section.id === `${view}View`));
     $("viewTitle").textContent = viewTitles[view];
     $("viewEyebrow").textContent = view === "today" ? "Plan · focus · record" : view === "week" ? "Weekly timesheet record" : "Your work at a glance";
-    $("viewSubtitle").textContent = { leave: "Leave recorded in your Tavri journal.", week: "A clear record of what moved forward.", today: "Capture progress while it is fresh.", archive: "Find work across every local week.", changes: "See when entries were added, edited and moved.", diagram: "Understand and review your week.", reports: "Turn activities into a clear, configurable overview.", team: "See your team's shared weekly records in one place.", edit: "A workspace that fits the way you work." }[view];
+    $("viewSubtitle").textContent = { notes: "Plain text in tavri-notes.txt in your log folder.", leave: "Leave recorded in your Tavri journal.", week: "A clear record of what moved forward.", today: "Capture progress while it is fresh.", archive: "Find work across every local week.", changes: "See when entries were added, edited and moved.", diagram: "Understand and review your week.", reports: "Turn activities into a clear, configurable overview.", team: "See your team's shared weekly records in one place.", edit: "A workspace that fits the way you work." }[view];
     $("viewContext").hidden = !["today", "week"].includes(view);
     $("viewContextLabel").textContent = view === "today" ? "LIVE WORKSPACE" : "SAVED RECORD";
     $("viewContextTitle").textContent = view === "today" ? "Decide what matters, then start the work." : "Your week, ready for Friday's timesheet.";
@@ -904,13 +936,14 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     $("composer").hidden = !["week", "today"].includes(view);
     if (!editing) $("composerTitle").textContent = view === "today" ? "Record today's progress" : "Add to weekly activity";
     $("focusSection").hidden = view !== "today";
-    $("metrics").hidden = ["edit", "reports", "team", "archive", "changes", "leave"].includes(view);
-    $("periodToolbar").hidden = ["today", "reports", "team", "archive", "changes", "leave"].includes(view);
-    $("filterToolbar").hidden = ["edit", "reports", "team", "archive", "changes", "leave"].includes(view);
-    $("filterSummary").hidden = ["edit", "reports", "team", "archive", "changes", "leave"].includes(view);
-    $("exportMenu").hidden = ["edit", "reports", "team", "archive", "changes", "leave"].includes(view);
+    $("metrics").hidden = ["edit", "reports", "team", "archive", "changes", "leave", "notes"].includes(view);
+    $("periodToolbar").hidden = ["today", "reports", "team", "archive", "changes", "leave", "notes"].includes(view);
+    $("filterToolbar").hidden = ["edit", "reports", "team", "archive", "changes", "leave", "notes"].includes(view);
+    $("filterSummary").hidden = ["edit", "reports", "team", "archive", "changes", "leave", "notes"].includes(view);
+    $("exportMenu").hidden = ["edit", "reports", "team", "archive", "changes", "leave", "notes"].includes(view);
     renderProjectOptions(); renderVisible();
     if (state) teamReports.show(view);
+    if (view === "notes") void loadNotes();
     if (view === "leave") void refreshLeave();
     if (view === "changes" && state) void loadChangeEvents();
     if (calendarActive() && calendarDirty && !busy && state) void perform(async () => {});
@@ -1165,6 +1198,8 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
       toggleSimple(doc.body.dataset.simple !== "true");
       showView("today");
     };
+    $("notesText").oninput = updateNotesStatus;
+    $("notesSave").onclick = saveNotes;
     $("entryLeaveButton").onclick = () => openLeave($("entryDateInput").value || state.today.date);
     $("newLeaveButton").onclick = () => openLeave(state.today.date);
     $("cancelLeaveButton").onclick = () => $("leaveDialog").close();
@@ -1287,7 +1322,7 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     $("copyWeeklyReviewButton").addEventListener("click", copyWeeklyReview);
     fields.forEach(id => $(id).addEventListener("input", persistDraft));
     $("cancelEditButton").addEventListener("click", () => { endEditing(); $("entryInput").focus(); setStatus("Editing cancelled. Your new activity draft has been restored."); });
-    $("refreshButton").addEventListener("click", async () => { if (await loadState()) { await loadFocus(); teamReports.show(view); if (view === "leave") await refreshLeave(); else if (view === "archive") await searchArchive(); else if (view === "changes") await loadChangeEvents(); else setStatus(editor.dirty ? "Refreshed. Your unsaved weekly file draft was kept." : "Up to date."); } });
+    $("refreshButton").addEventListener("click", async () => { if (view === "notes") { await loadNotes(true); return; } if (await loadState()) { await loadFocus(); teamReports.show(view); if (view === "leave") await refreshLeave(); else if (view === "archive") await searchArchive(); else if (view === "changes") await loadChangeEvents(); else setStatus(editor.dirty ? "Refreshed. Your unsaved weekly file draft was kept." : "Up to date."); } });
     $("weekRefInput").addEventListener("change", () => loadState($("weekRefInput").value));
     $("previousWeekButton").addEventListener("click", () => state && loadState(shiftedDate(state.week.weekStart, -7)));
     $("nextWeekButton").addEventListener("click", () => state && loadState(shiftedDate(state.week.weekStart, 7)));

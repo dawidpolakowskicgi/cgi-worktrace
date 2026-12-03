@@ -556,6 +556,8 @@ function registerIpc(channel, action) {
   });
 }
 
+registerIpc("tavri:notes-read", () => handleDesktopAction(() => store.readNotes()));
+registerIpc("tavri:notes-save", (_event, text, rev) => handleDesktopAction(() => store.saveNotes(text, requireRevision(rev))));
 registerIpc("tavri:leave-record", (_event, start, end) => handleDesktopAction(() => store.recordLeave(start, end)));
 registerIpc("tavri:leave-dates", () => handleDesktopAction(() => store.listLeaveDates()));
 registerIpc("tavri:leave-preview", () => handleDesktopAction(async () => {

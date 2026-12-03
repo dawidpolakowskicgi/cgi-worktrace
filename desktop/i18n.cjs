@@ -12,6 +12,10 @@
   const rows = {
     'Focus mode': ['Tryb skupienia','Fokusmodus','Modo de concentración','Mode concentration','Modo de foco'],
     'Full interface': ['Pełny widok','Vollansicht','Vista completa','Vue complète','Vista completa'],
+    'Notes': ['Notatki','Notizen','Notas','Notes','Notas'],
+    'Save notes': ['Zapisz notatki','Notizen speichern','Guardar notas','Enregistrer les notes','Guardar notas'],
+    'Plain text in tavri-notes.txt in your log folder.': ['Zwykły tekst w pliku tavri-notes.txt w folderze dziennika.','Klartext in tavri-notes.txt im Protokollordner.','Texto en tavri-notes.txt en la carpeta del diario.','Texte brut dans tavri-notes.txt dans le dossier du journal.','Texto simples em tavri-notes.txt na pasta do diário.'],
+    'Notes changed on disk. Copy your draft and refresh before saving.': ['Notatki zmieniły się na dysku. Skopiuj szkic i odśwież przed zapisem.','Notizen wurden geändert. Entwurf kopieren und vor dem Speichern aktualisieren.','Las notas han cambiado. Copia el borrador y actualiza antes de guardar.','Les notes ont changé. Copiez le brouillon puis actualisez avant d’enregistrer.','As notas mudaram. Copie o rascunho e atualize antes de guardar.'],
     'My leave': ['Moje urlopy','Mein Urlaub','Mis vacaciones','Mes congés','As minhas férias'],
     'Log leave': ['Zapisz urlop','Urlaub eintragen','Registrar vacaciones','Enregistrer un congé','Registar férias'],
     'Recorded leave days': ['Zapisane dni urlopu','Erfasste Urlaubstage','Días de vacaciones registrados','Jours de congé enregistrés','Dias de férias registados'],

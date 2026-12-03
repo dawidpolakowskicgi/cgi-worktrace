@@ -791,6 +791,16 @@ app.whenReady().then(async () => {
   await assert.rejects(js("window.tavri.recordLeave('2026-11-04', '2026-11-01')"));
   assert.deepEqual(await js("window.tavri.listLeaveDates()"), expectedLeave);
   console.log("PASS native leave entry, history, duplicate prevention and journal navigation");
+  await click('[data-view=notes]');
+  await wait("!document.querySelector('#notesText').readOnly");
+  await js("document.querySelector('#notesText').value = 'Plain text\\n<example>'; document.querySelector('#notesText').dispatchEvent(new Event('input'))");
+  await click('[data-view=week]');
+  await click('[data-view=notes]');
+  assert.equal(await js("document.querySelector('#notesText').value"), "Plain text\n<example>");
+  await click('#notesSave');
+  await wait("(async () => (await window.tavri.readNotes()).text.includes('<example>'))()");
+  assert.equal(fs.readFileSync(path.join(logs, 'tavri-notes.txt'), 'utf8'), "Plain text\n<example>");
+  console.log("PASS plain-text notes, draft navigation and local persistence");
   clearTimeout(timeout);
   // Test profile is disposable; destroy windows before removing its files.
   for (const window of BrowserWindow.getAllWindows()) window.destroy();
