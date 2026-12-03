@@ -35,3 +35,12 @@
 .notes-gallery h3 { margin: .9rem 0 .35rem; font-size: 1.4rem; line-height: 1.2; }
 .notes-gallery p { max-width: 52ch; color: #414843; }
 @media (max-width: 800px) { .notes-gallery { grid-template-columns: 1fr; gap: 2rem; } }
+
+.notes-gallery picture { display: block; width: 100%; }
+@media (max-width: 760px) {
+  nav a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 600px) {
+  #notes-overview a { aspect-ratio: auto; }
+  #notes-overview img { aspect-ratio: 575 / 205; }
+}

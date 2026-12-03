@@ -2,7 +2,7 @@ name: Publish project site
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/pages.yml', 'assets/tavri-mark.svg', 'src/Screenshot-focus-flow.png', 'src/Screenshot-timer.png', 'src/Screenshot-timeline.png', 'src/Screenshot-weekly-review.png', 'src/Screenshot-notes-overview.png', 'src/Screenshot-open-checklist.png']
+    paths: ['site/**', '.github/workflows/pages.yml', 'assets/tavri-mark.svg', 'src/Screenshot-today-running.png', 'src/Screenshot-timer.png', 'src/Screenshot-timeline.png', 'src/Screenshot-weekly-review.png', 'src/Screenshot-notes-overview.png', 'src/Screenshot-open-checklist.png']
   release:
     types: [published, edited, deleted]
   workflow_run:

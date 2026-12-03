@@ -48,7 +48,7 @@ page = page.replace("{{VERSION}}", escape(latest["tag_name"])).replace("{{DOWNLO
 (out / "index.html").write_text(page)
 (out / "sitemap.xml").write_text(f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{site}</loc></url></urlset>')
 (out / "llms.txt").write_text(f'# Tavri\n\n> {schema["description"]}\n\nA CGI open-source project by Dawid Polakowski, licensed under MIT.\n\n- [Downloads and release notes]({site})\n- [Source and documentation]({repo})\n- [Latest release]({latest["html_url"]})\n- [Release feed]({repo}/releases.atom)\n')
-for source, target in [("site/style.css", "style.css"), ("assets/tavri-mark.svg", "mark.svg"), ("src/Screenshot-focus-flow.png", "desktop.png")]:
+for source, target in [("site/style.css", "style.css"), ("assets/tavri-mark.svg", "mark.svg"), ("src/Screenshot-today-running.png", "today-running.png"), ("site/notes-overview-mobile.png", "notes-overview-mobile.png")]:
     shutil.copyfile(root / source, out / target)
 
 for screen in screens:
