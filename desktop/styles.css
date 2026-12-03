@@ -603,3 +603,9 @@ body[data-theme="light"] .contribution-cell[data-level="4"], body[data-theme="li
 #leaveDates { list-style: none; padding: 0; }
 #leaveDates li { padding: .65rem 0; border-bottom: 1px solid var(--line); }
 #recordLeaveForm { display: grid; gap: .8rem; }
+
+#noteItems { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.note-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .6rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem; }
+.note-item textarea { flex: 1 1 18rem; min-width: 0; resize: vertical; }
+.note-item-actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+#notesView .editor-actions { margin-top: 1rem; }

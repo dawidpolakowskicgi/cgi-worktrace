@@ -842,19 +842,89 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
   function syncPeriodLabel() {
     if (state) $("weekLabel").textContent = selectedRange ? `${selectedRange.start} – ${selectedRange.end}` : t("Week of") + " " + dateLabel(state.week.weekStart);
   }
+  let noteId = "default";
+  async function updateNoteList() {
+    const notes = await api.listNotes();
+    if (!notes.some(note => note.id === noteId)) notes.unshift({id: noteId, label: ""});
+    const options = notes.map(note => {
+      const option = doc.createElement("option");
+      option.textContent = note.label || t("Untitled note");
+      option.value = note.id;
+      option.dataset.noI18n = "";
+      return option;
+    });
+    $("noteSelect").replaceChildren(...options);
+    $("noteSelect").value = noteId;
+  }
+  let items = [];
+  function syncItems() {
+    $("notesText").value = JSON.stringify(items);
+    updateNotesStatus();
+  }
+  function renderItems(focusIndex) {
+    const container = $("noteItems");
+    container.replaceChildren();
+    for (const [index, item] of items.entries()) {
+      const row = el("li", "note-item");
+      const area = el("textarea");
+      area.rows = 2;
+      area.value = item.text;
+      area.setAttribute("aria-label", t("List item") + " " + (index + 1));
+      area.oninput = () => { item.text = area.value; syncItems(); };
+      if (item.checked !== null) {
+        const checkbox = el("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = item.checked;
+        checkbox.setAttribute("aria-label", t("Completed") + " " + (index + 1));
+        checkbox.onchange = () => { item.checked = checkbox.checked; syncItems(); };
+        row.append(checkbox);
+      }
+      const actions = el("div", "note-item-actions");
+      const action = (label, symbol, fn) => {
+        const control = button(symbol, fn, "ghost-button");
+        control.setAttribute("aria-label", t(label));
+        control.title = t(label);
+        actions.append(control);
+      };
+      function move(to) {
+        [items[index], items[to]] = [items[to], items[index]];
+        syncItems(); renderItems(to);
+      }
+      const toggleLabel = item.checked === null ? "Add checkbox" : "Remove checkbox";
+      action(toggleLabel, t(toggleLabel), () => {
+        item.checked = item.checked === null ? false : null;
+        syncItems(); renderItems(index);
+      });
+      if (index > 0) action("Move up", "↑", () => move(index - 1));
+      if (index + 1 < items.length) action("Move down", "↓", () => move(index + 1));
+      action("Remove", "−", () => {
+        items.splice(index, 1); syncItems(); renderItems(Math.min(index, items.length - 1));
+      });
+      row.append(area, actions);
+      container.append(row);
+    }
+    if (focusIndex !== undefined) (container.children[focusIndex]?.querySelector("textarea") || $("itemAdd")).focus();
+  }
   let notesRevision = "";
   let savedNotes = "";
   let notesPending = false;
-  async function loadNotes(discard = false) {
+  async function loadNotes(discard = false, id = noteId) {
     if (notesPending) return;
     const area = $("notesText");
     if (area.value !== savedNotes && (!discard || !await confirm("Discard draft", "Unsaved changes", "Discard draft"))) return;
     area.readOnly = true;
     notesPending = true;
     try {
-      const snapshot = await api.readNotes();
+      const snapshot = await api.readNotes(id);
+      const isList = id.endsWith("-list");
+      items = isList && snapshot.text ? JSON.parse(snapshot.text) : [];
+      noteId = id;
+      $("notesPlainLabel").hidden = isList;
+      $("listEditor").hidden = !isList;
+      renderItems();
       notesRevision = snapshot.revision;
-      area.value = savedNotes = snapshot.text;
+      area.value = savedNotes = snapshot.text || (isList ? "[]" : "");
+      await updateNoteList();
       $("notesStatus").textContent = t("Saved");
     } catch (error) { $("notesStatus").textContent = error.message; }
     finally { notesPending = false; area.readOnly = !notesRevision; }
@@ -864,8 +934,9 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     const text = $("notesText").value;
     notesPending = true;
     try {
-      notesRevision = await api.saveNotes(text, notesRevision);
+      notesRevision = await api.saveNotes(text, notesRevision, noteId);
       savedNotes = text;
+      await updateNoteList();
       updateNotesStatus();
     } catch (error) { $("notesStatus").textContent = t(error.message); }
     finally { notesPending = false; }
@@ -928,7 +999,7 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     doc.querySelectorAll(".view").forEach(section => section.classList.toggle("is-active", section.id === `${view}View`));
     $("viewTitle").textContent = viewTitles[view];
     $("viewEyebrow").textContent = view === "today" ? "Plan · focus · record" : view === "week" ? "Weekly timesheet record" : "Your work at a glance";
-    $("viewSubtitle").textContent = { notes: "Plain text in tavri-notes.txt in your log folder.", leave: "Leave recorded in your Tavri journal.", week: "A clear record of what moved forward.", today: "Capture progress while it is fresh.", archive: "Find work across every local week.", changes: "See when entries were added, edited and moved.", diagram: "Understand and review your week.", reports: "Turn activities into a clear, configurable overview.", team: "See your team's shared weekly records in one place.", edit: "A workspace that fits the way you work." }[view];
+    $("viewSubtitle").textContent = { notes: "Text notes and lists in your log folder.", leave: "Leave recorded in your Tavri journal.", week: "A clear record of what moved forward.", today: "Capture progress while it is fresh.", archive: "Find work across every local week.", changes: "See when entries were added, edited and moved.", diagram: "Understand and review your week.", reports: "Turn activities into a clear, configurable overview.", team: "See your team's shared weekly records in one place.", edit: "A workspace that fits the way you work." }[view];
     $("viewContext").hidden = !["today", "week"].includes(view);
     $("viewContextLabel").textContent = view === "today" ? "LIVE WORKSPACE" : "SAVED RECORD";
     $("viewContextTitle").textContent = view === "today" ? "Decide what matters, then start the work." : "Your week, ready for Friday's timesheet.";
@@ -1197,6 +1268,13 @@ function createTavriRenderer({ document: doc, api, initialView = "week" }) {
     $("simpleToggle").onclick = () => {
       toggleSimple(doc.body.dataset.simple !== "true");
       showView("today");
+    };
+    $("itemAdd").onclick = () => { items.push({text: "", checked: null}); syncItems(); renderItems(items.length - 1); };
+    $("listNew").onclick = () => loadNotes(true, win.crypto.randomUUID() + "-list");
+    $("noteNew").onclick = () => loadNotes(true, win.crypto.randomUUID());
+    $("noteSelect").onchange = async () => {
+      await loadNotes(true, $("noteSelect").value);
+      $("noteSelect").value = noteId;
     };
     $("notesText").oninput = updateNotesStatus;
     $("notesSave").onclick = saveNotes;

@@ -8,6 +8,12 @@ const path = require("node:path");
 
 const DATE_PATTERN = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
 const ISO_WEEK_PATTERN = /^([0-9]{4})-W([0-9]{2})$/;
+const NOTE_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(-list)?$/;
+function listItems(text) {
+  const items = JSON.parse(text);
+  if (!Array.isArray(items) || !items.every(item => item && typeof item.text === "string" && [null, true, false].includes(item.checked))) throw new TavriCoreError("Invalid list note.");
+  return items;
+}
 const LEAVE_MESSAGE = "Annual leave [project: Leave]";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
@@ -431,18 +437,48 @@ class TavriStore {
     });
   }
 
-  async readNotes() {
-    const text = await this.readTextIfExists(path.join(this.logDir, "tavri-notes.txt"));
+  notePath(id) {
+    if (id === "default") return path.join(this.logDir, "tavri-notes.txt");
+    if (typeof id !== "string" || !NOTE_ID.test(id)) throw new TavriCoreError("Invalid note.");
+    return path.join(this.logDir, "notes", id + (id.endsWith("-list") ? ".json" : ".txt"));
+  }
+
+  async listNotes() {
+    let files;
+    try { files = await fs.readdir(path.join(this.logDir, "notes"), { withFileTypes: true }); }
+    catch (error) { if (error.code !== "ENOENT") throw error; files = []; }
+    const ids = files.filter(file => file.isFile()).map(file => path.parse(file.name))
+      .filter(file => NOTE_ID.test(file.name) && file.ext === (file.name.endsWith("-list") ? ".json" : ".txt"))
+      .map(file => file.name).sort();
+    const notes = [];
+    for (const id of ["default", ...ids]) {
+      const { text } = await this.readNotes(id);
+      if (id === "default" && !text) continue;
+      let label = text;
+      if (id.endsWith("-list")) {
+        try { label = listItems(text).find(item => item.text.trim())?.text || ""; }
+        catch { label = id; }
+      }
+      notes.push({ id, label: label.trimStart().split(/\r?\n/, 1)[0].slice(0, 80) });
+    }
+    return notes;
+  }
+
+  async readNotes(id = "default") {
+    const text = await this.readTextIfExists(this.notePath(id));
     return { text, revision: revision(text) };
   }
 
-  async saveNotes(text, expectedRevision) {
+  async saveNotes(text, expectedRevision, id = "default") {
     if (typeof text !== "string") throw new TavriCoreError("Invalid note text.");
     return withWriteLock(this.logDir, async () => {
-      const current = await this.readNotes();
+      const current = await this.readNotes(id);
+      if (id.endsWith("-list")) listItems(text);
       if (text === current.text) return current.revision;
       if (current.revision !== expectedRevision) throw new TavriCoreError("Notes changed on disk. Copy your draft and refresh before saving.");
-      await atomicWrite(path.join(this.logDir, "tavri-notes.txt"), text);
+      const file = this.notePath(id);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await atomicWrite(file, text);
       return revision(text);
     });
   }
