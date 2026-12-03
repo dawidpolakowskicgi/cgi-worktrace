@@ -1,0 +1,39 @@
+name: Publish project site
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml', 'assets/tavri-mark.svg', 'src/Screenshot-focus-flow.png']
+  release:
+    types: [published, edited, deleted]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Render public release history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'add' | python3 site/build.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/pages
+          retention-days: 1
+      - uses: actions/deploy-pages@v4
+        id: deploy

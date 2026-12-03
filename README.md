@@ -25,7 +25,7 @@ Run the CLI directly from the checkout:
 ./tavri.sh week 2026-W44
 ```
 
-The local project has been renamed from CGI Worktrace / Tart to Tavri. The Git remote has not been renamed, and a Tavri release has not been published as part of this change. Use the local installation instructions below.
+Visit the [Tavri project site](https://dawidpolakowskicgi.github.io/tavri/) for downloads and release notes.
 
 ## Install from this checkout
 
