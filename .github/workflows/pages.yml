@@ -30,7 +30,7 @@ jobs:
       - name: Render public release history
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'add' | python3 site/build.py
+        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq 'add' | python3 site/build.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/pages
