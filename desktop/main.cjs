@@ -556,6 +556,17 @@ function registerIpc(channel, action) {
   });
 }
 
+registerIpc("tavri:leave-preview", () => handleDesktopAction(async () => {
+  const file = path.join(app.getPath("home"), ".my-time", "vacation-preview.json");
+  try {
+    const stat = await fsPromises.lstat(file);
+    if (!stat.isFile() || stat.size > 2_000_000) throw Error("Invalid leave preview");
+    return await fsPromises.readFile(file, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}));
 registerIpc("tavri:get-state", (_event, ref) => handleDesktopAction(() => store.getState(ref)));
 registerIpc("tavri:focus-get", event => handleDesktopAction(() => {
   if (event.sender !== mainWindow?.webContents) throw new TavriCoreError("Invalid window.");

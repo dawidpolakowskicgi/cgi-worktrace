@@ -4,6 +4,11 @@ All notable changes to `Tavri` will be documented in this file.
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-03
+
+- Automatically refresh the vacation preview in Today when Tavri regains focus and every ten seconds while visible. Open the updated My Time desktop app once on the same computer to start syncing.
+- Manage automatic sync in Settings under Leave calendar. Importing a JSON snapshot or clearing the preview switches off automatic sync until you enable it again.
+
 ## 0.6.0 - 2026-12-02
 
 - Add a persistent reduced-distraction Focus mode with Today, the timer and a one-click return to the full interface.

@@ -15,6 +15,7 @@ fs.writeFileSync(archivePath, "2026-10-20 09:00 Archive [spent: 2h] [project: Ta
 fs.writeFileSync(path.join(logs, "2025-12-29.log"), "2025-12-31 10:00 Last year\n2026-01-01 11:00 New year activity\n");
 process.env.TAVRI_LOGDIR = logs;
 process.env.TAVRI_TODAY = "2026-10-29";
+app.setPath("home", temp);
 app.setPath("userData", path.join(temp, "profile"));
 let exportPath;
 let savedBackupPath;
@@ -750,6 +751,18 @@ app.whenReady().then(async () => {
   })()`);
   assert.equal(await count(".leave-preview li"), 1);
   assert(!(await js("localStorage.getItem('tavri-leave-preview')")).includes("private"));
+  assert.equal(await js("document.querySelector('#leaveAuto').checked"), false);
+  const previewDir = path.join(temp, ".my-time");
+  fs.mkdirSync(previewDir);
+  const previewPath = path.join(previewDir, "vacation-preview.json");
+  const liveEntry = { type: "vacation", status: "approved", start: "2027-01-04", end: "2027-01-05", days: 2 };
+  fs.writeFileSync(previewPath, JSON.stringify({ schemaVersion: 1, entries: [liveEntry] }));
+  await click("#leaveAuto");
+  await wait("document.querySelector('.leave-preview').textContent.includes('2027-01-04')");
+  fs.writeFileSync(previewPath, JSON.stringify({ schemaVersion: 1, entries: [] }));
+  await js("window.dispatchEvent(new Event('focus'))");
+  await wait("document.querySelector('.leave-preview').hidden");
+  console.log("PASS automatic leave preview updates and removals");
   await click("#simpleToggle");
   assert.equal(await js("getComputedStyle(document.querySelector('.sidebar')).display"), "none");
   await click("#simpleToggle");
