@@ -4,6 +4,11 @@ All notable changes to `Tavri` will be documented in this file.
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-03
+
+- Add list notes with reorderable text blocks, optional checkboxes and no strikethrough.
+- Create and switch between individual plain-text notes. Each note keeps its original text, including whitespace and line breaks, in its own local file.
+
 ## 0.8.0 - 2026-12-03
 
 - Write and save plain text in the new Notes tab. Notes live in tavri-notes.txt in the journal folder and stay separate from activity reports.
