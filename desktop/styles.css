@@ -18,7 +18,7 @@
   --focus: #FF8791;
   --radius: 12px;
 }
-.workspace:not([data-view="today"]) .leave-preview { display:none; }
+.workspace:not([data-view="today"]):not([data-view="leave"]) .leave-preview { display:none; }
 body[data-simple="true"] .app-shell { grid-template-columns: minmax(0,1fr); }
 body[data-simple="true"] :is(.sidebar,#metrics,#viewContext,#filterToolbar,#filterSummary,#todayView,#templateGuide,.heading-actions,.leave-preview,.topbar__brand > span) { display:none !important; }
 body[data-simple="true"] .workspace > * { max-width: 800px; }
@@ -599,3 +599,7 @@ body[data-theme="light"] .contribution-cell[data-level="4"], body[data-theme="li
 .cgi-signature { position: fixed; z-index: 4; right: 20px; bottom: 11px; width: 48px; height: 25px; padding: 2px; border-radius: 5px; background: color-mix(in srgb, var(--surface) 86%, transparent); pointer-events: none; opacity: .72; }
 .cgi-signature img { display: block; width: 100%; height: 100%; object-fit: contain; }
 @media (max-width: 780px) { .cgi-signature { right: 8px; bottom: 6px; width: 40px; opacity: .6; } }
+
+#leaveDates { list-style: none; padding: 0; }
+#leaveDates li { padding: .65rem 0; border-bottom: 1px solid var(--line); }
+#recordLeaveForm { display: grid; gap: .8rem; }

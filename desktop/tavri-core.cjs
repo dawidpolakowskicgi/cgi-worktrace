@@ -8,6 +8,7 @@ const path = require("node:path");
 
 const DATE_PATTERN = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
 const ISO_WEEK_PATTERN = /^([0-9]{4})-W([0-9]{2})$/;
+const LEAVE_MESSAGE = "Annual leave [project: Leave]";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
 
@@ -400,6 +401,33 @@ class TavriStore {
       if (Object.keys(files).length || backup.version === 2) await this.commitTransactionUnlocked(files, { kind: "backup-restored", weeks: Object.keys(files).length }, backup.version === 2 ? backup.focus : null);
       return { weeks: Object.keys(files).length, recoveryFile };
     });
+  }
+
+  async recordLeave(date) {
+    if (!isDateLiteral(date) || date < "1900-01-01" || date > "9998-12-31") {
+      throw new TavriCoreError("Choose a valid leave date.");
+    }
+    const ref = this.weekStart(date);
+    return withWriteLock(this.logDir, async () => {
+      await this.recoverTransactionUnlocked();
+      const week = await this.readWeekUnlocked(ref);
+      if (week.entries.some(entry => entry.date === date && entry.message === LEAVE_MESSAGE)) return false;
+      const line = date + " " + LEAVE_MESSAGE;
+      await this.commitTransactionUnlocked({ [ref]: week.text + line + "\n" }, { kind: "added", week: ref, after: line });
+      return true;
+    });
+  }
+
+  async listLeaveDates() {
+    await this.recoverPendingTransaction();
+    const dates = new Set();
+    for (const ref of await this.listAvailableWeeks()) {
+      const week = await this.readWeekUnlocked(ref);
+      for (const entry of week.entries) {
+        if (entry.valid && entry.message === LEAVE_MESSAGE) dates.add(entry.date);
+      }
+    }
+    return [...dates].sort().reverse();
   }
 
   async addEntry(message, time = "", date = "") {

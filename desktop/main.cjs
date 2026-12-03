@@ -556,6 +556,8 @@ function registerIpc(channel, action) {
   });
 }
 
+registerIpc("tavri:leave-record", (_event, date) => handleDesktopAction(() => store.recordLeave(date)));
+registerIpc("tavri:leave-dates", () => handleDesktopAction(() => store.listLeaveDates()));
 registerIpc("tavri:leave-preview", () => handleDesktopAction(async () => {
   const file = path.join(app.getPath("home"), ".my-time", "vacation-preview.json");
   try {

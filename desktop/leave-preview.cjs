@@ -5,7 +5,7 @@
   const panel = document.createElement("details");
   panel.className = "settings-card leave-preview";
   const heading = document.createElement("summary");
-  heading.textContent = "Leave calendar";
+  heading.textContent = "My Time · Leave calendar";
   const list = document.createElement("ul");
   panel.append(heading, list);
   document.getElementById("focusSection").after(panel);
