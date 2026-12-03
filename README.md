@@ -215,7 +215,7 @@ The generator creates a separate Electron starter with its own app name and data
 ## Local release packaging
 
 ```bash
-./scripts/prepare-release.sh v0.6.0 /tmp/tavri-release
+./scripts/prepare-release.sh v0.7.0 /tmp/tavri-release
 npm run package:mac
 ```
 
