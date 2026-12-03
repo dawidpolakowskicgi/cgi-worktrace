@@ -39,6 +39,7 @@ for release in releases:
 schema = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tavri",
           "url": site, "applicationCategory": "ProductivityApplication", "operatingSystem": "macOS, Linux, Windows",
           "softwareVersion": latest["tag_name"].lstrip("v"), "author": {"@type": "Person", "name": "Dawid Polakowski"},
+          "screenshot": [site + name + ".png" for name in ("timer", "timeline", "weekly-review")],
           "license": repo + "/blob/main/LICENSE", "downloadUrl": latest["html_url"],
           "description": "A local desktop and terminal work journal for tracking tasks and preparing weekly timesheets."}
 page = (root / "site/index.html").read_text().replace("{{SCHEMA}}", json.dumps(schema).replace("<",r"\u003c"))
@@ -48,3 +49,6 @@ page = page.replace("{{VERSION}}", escape(latest["tag_name"])).replace("{{DOWNLO
 (out / "llms.txt").write_text(f'# Tavri\n\n> {schema["description"]}\n\nA CGI open-source project by Dawid Polakowski, licensed under MIT.\n\n- [Downloads and release notes]({site})\n- [Source and documentation]({repo})\n- [Latest release]({latest["html_url"]})\n- [Release feed]({repo}/releases.atom)\n')
 for source, target in [("site/style.css", "style.css"), ("assets/tavri-mark.svg", "mark.svg"), ("src/Screenshot-focus-flow.png", "desktop.png")]:
     shutil.copyfile(root / source, out / target)
+
+for screen in ("timer", "timeline", "weekly-review"):
+    shutil.copyfile(root / "src" / f"Screenshot-{screen}.png", out / f"{screen}.png")
