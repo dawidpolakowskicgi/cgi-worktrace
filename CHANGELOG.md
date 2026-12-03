@@ -4,6 +4,13 @@ All notable changes to `Tavri` will be documented in this file.
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-03
+
+- Create empty notes or checklists, name them independently of their content, and fill them in later. Starting another entry saves the current one.
+- Browse notes and lists without an open editor. Escape or a click on the background returns to the overview, with a choice to save, discard, or keep editing if there are changes.
+- Drag notes and list items into order. Copy a whole note or list, click an item to copy its text, or double-click it to edit. Checkboxes sit to the left of the text.
+- Remove a whole note or list after confirmation. Active navigation now has a full accent border across themes.
+
 ## 0.8.1 - 2026-12-03
 
 - Add list notes with reorderable text blocks, optional checkboxes and no strikethrough.
